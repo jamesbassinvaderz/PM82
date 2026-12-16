@@ -1,0 +1,45 @@
+name: Build PM82
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  mac:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build (Apple Silicon + Intel)
+        run: |
+          cmake -B build -G Xcode -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+          cmake --build build --config Release --target PM82_VST3 PM82_AU
+      - name: Sign (ad-hoc) and package
+        run: |
+          mkdir -p out
+          cp -R build/PM82_artefacts/Release/VST3/PM82.vst3 out/
+          cp -R build/PM82_artefacts/Release/AU/PM82.component out/
+          codesign --force --deep -s - out/PM82.vst3
+          codesign --force --deep -s - out/PM82.component
+          cd out && ditto -c -k --keepParent PM82.vst3 ../PM82-Mac-VST3.zip && ditto -c -k --keepParent PM82.component ../PM82-Mac-AU.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PM82-Mac
+          path: |
+            PM82-Mac-VST3.zip
+            PM82-Mac-AU.zip
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build (64-bit)
+        run: |
+          cmake -B build -A x64
+          cmake --build build --config Release --target PM82_VST3
+      - name: Package
+        shell: pwsh
+        run: Compress-Archive -Path build/PM82_artefacts/Release/VST3/PM82.vst3 -DestinationPath PM82-Windows-VST3.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PM82-Windows
+          path: PM82-Windows-VST3.zip
